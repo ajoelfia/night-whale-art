@@ -1,0 +1,10 @@
+PASS full reference example is valid
+PASS minimal card is valid
+PASS missing provider rejected (missing required field: provider)
+PASS empty chains rejected (chains must be a non-empty array)
+PASS empty conditions rejected (conditions must be a non-empty array)
+PASS negative fee rejected (protocolFeeBps must be an integer >= 0)
+PASS non-https endpoint rejected (verifyUrl must be an https URL)
+PASS custodial rejected (custody must be "non-custodial")
+
+8/8 reference tests pass

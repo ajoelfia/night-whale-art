@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "assets": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "chains": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "conditions": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "custody": {
+      "const": "non-custodial"
+    },
+    "precheckUrl": {
+      "pattern": "^https://",
+      "type": "string"
+    },
+    "protocolFeeBps": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "provider": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "receiptUrl": {
+      "pattern": "^https://",
+      "type": "string"
+    },
+    "resolveUrl": {
+      "pattern": "^https://",
+      "type": "string"
+    },
+    "templatesUrl": {
+      "pattern": "^https://",
+      "type": "string"
+    },
+    "verifyUrl": {
+      "pattern": "^https://",
+      "type": "string"
+    }
+  },
+  "required": [
+    "provider",
+    "chains",
+    "assets",
+    "conditions"
+  ],
+  "title": "A2A settlement skill extension params",
+  "type": "object"
+}
