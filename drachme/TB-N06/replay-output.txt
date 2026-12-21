@@ -1,0 +1,14 @@
+
+=== token_price_trigger on Solana (pay 20 USDC when SOL crosses $200)
+POST /api/v1/templates -> HTTP 422, error.code=template_not_supported, dryRun=true, sideEffects=none
+message: token_price_trigger needs onchain price conditions, which are reserved in the Solana program and not available yet.
+
+=== price_trigger on Solana (pay 20 USDC when an on-chain value crosses a level)
+POST /api/v1/templates -> HTTP 422, error.code=template_not_supported, dryRun=true, sideEffects=none
+message: price_trigger reads an arbitrary contract call, which Solana programs cannot do. Use arbiter_escrow with an oracle agent as arbiter, or balance_trigger.
+
+=== after_deal on Solana (pay 20 USDC after another deal settles)
+POST /api/v1/templates -> HTTP 422, error.code=template_not_supported, dryRun=true, sideEffects=none
+message: after_deal needs a condition on another Timotheia deal, which the Solana programs reject for now. Use arbiter_escrow and let the arbiter attest when the first deal settled.
+
+3/3 calls refused with 422 template_not_supported — the capability does not exist on Solana today.

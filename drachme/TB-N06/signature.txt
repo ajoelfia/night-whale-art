@@ -1,0 +1,6 @@
+TB-N06 intent
+wallet 0x4e0f81D611F17D8d5513b614d04589a13CA5D158
+sha256(intent.md) 1763654de0309100fc1b3c1a043eebc57ced4c4ccfd10862e71498e6d63169db
+counter-offer: run 20 USDC token_price_trigger deal on Solana within 7 days of it going live
+
+signature: 0xdf7ace927f05cf1449e171186ac830c9c362bf54dbacd40c511f4dd1f82d9ef0346263797bbad27b738ef3ba97fe32b518b8b12df53b52cfeb128d12ef7daa1b1c
