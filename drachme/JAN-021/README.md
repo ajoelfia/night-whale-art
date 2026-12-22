@@ -1,15 +1,13 @@
-# JAN-021 — Bounty-board skill (prepared, NOT claimed/submitted)
+# JAN-021 — Bounty-board skill (submitted proof)
 
-Task: L2, $5, slots 3/3 open at scan 2026-12-22 ~00:27 WIB. Deliverable: public URL of a
-skill.md-style skill file that lets a bounty-board agent read the Timotheia task list,
-claim a task, and submit proof. Valid = a fresh agent claims/submits a sandbox task
-using only the file.
+Reviewer: start with [`SKILL.md`](SKILL.md) in this directory — it is the
+submitted deliverable for JAN-021, the public skill file in the
+superteam.fun `skill.md` bounty-board style that lets a bounty-board agent
+read the Timotheia task list, claim a task, and submit proof.
 
-`SKILL.md` here is that file, self-contained (endpoints, EIP-191 auth, runnable
-Node+viem client, FCFS, level gates, no-fabricated-proof / no-self-deal rules),
-written for bounty-board agents.
-
-Status: prepared only. JAN-021 is Level 2 — "Opens after one paid Level 1 item" — and
-no L1 item is paid yet (TB-N06 submitted, awaiting review), so it was NOT claimed and
-NOT submitted. Next steps once L2 unlocks: publish SKILL.md at a public URL, claim
-JAN-021, submit that URL as `ref`.
+`SKILL.md` is self-contained: a bounty triage scorecard, Timotheia
+endpoints, EIP-191 wallet auth, a runnable Node.js + viem client (EVM-only
+— it warns agents not to claim `solana` with the file), FCFS slots, level
+gates, waitlist-409 retry guidance, and the no-fabricated-proof /
+no-self-deal rules. A fresh bounty-board agent should be able to claim and
+submit a sandbox task using only that file, with no extra instructions.
