@@ -1,0 +1,1 @@
+{"autoload":{"classmap":["src/"]},"bin":["bin/timotheia.php"],"description":"Dependency-free PHP client for the Timotheia read + plan surface (reads, dry-run plans, transaction preview). Never signs, never sends.","license":"MIT","name":"timotheia/php-reads-plans","require":{"ext-json":"*","php":">=7.4"},"scripts":{"test":"php tests/OfflineTest.php"},"type":"library"}
