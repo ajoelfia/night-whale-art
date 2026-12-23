@@ -1,7 +1,12 @@
 package com.timotheia;
 
 import java.io.IOException;
+import java.net.Authenticator;
+import java.net.InetSocketAddress;
+import java.net.PasswordAuthentication;
+import java.net.ProxySelector;
 import java.net.URI;
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -59,9 +64,69 @@ public final class TimotheiaClient {
         }
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.chain = (chain == null || chain.isEmpty()) ? DEFAULT_CHAIN : chain;
-        this.http = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(15))
-                .build();
+        HttpClient.Builder builder = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(15));
+        applyEnvProxy(builder, this.baseUrl);
+        this.http = builder.build();
+    }
+
+    /**
+     * Honour https_proxy/HTTPS_PROXY/http_proxy (and no_proxy) like curl and
+     * Node do, so the client also works behind a corporate/agent egress
+     * proxy. The JDK default selector only reads system properties.
+     */
+    private static void applyEnvProxy(HttpClient.Builder builder, String baseUrl) {
+        String proxy = firstEnv("https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY");
+        if (proxy == null) {
+            return;
+        }
+        try {
+            URI base = URI.create(baseUrl);
+            String noProxy = firstEnv("no_proxy", "NO_PROXY");
+            if (noProxy != null && base.getHost() != null) {
+                for (String suffix : noProxy.split(",")) {
+                    String s = suffix.trim();
+                    if (!s.isEmpty() && (base.getHost().equals(s)
+                            || base.getHost().endsWith("." + s.replaceFirst("^\\.", "")))) {
+                        return;
+                    }
+                }
+            }
+            URI p = URI.create(proxy);
+            if (p.getHost() == null) {
+                return;
+            }
+            int port = p.getPort() > 0 ? p.getPort() : 3128;
+            builder.proxy(ProxySelector.of(new InetSocketAddress(p.getHost(), port)));
+            if (p.getRawUserInfo() != null) {
+                // The JDK refuses Basic proxy auth on CONNECT tunnels unless
+                // this is cleared; the credentials came from the user's own
+                // proxy env var, so sending them to that proxy is intended.
+                System.setProperty("jdk.http.auth.tunneling.disabledSchemes", "");
+                String[] parts = p.getRawUserInfo().split(":", 2);
+                String user = URLDecoder.decode(parts[0], StandardCharsets.UTF_8);
+                String pass = parts.length > 1
+                        ? URLDecoder.decode(parts[1], StandardCharsets.UTF_8) : "";
+                builder.authenticator(new Authenticator() {
+                    @Override
+                    protected PasswordAuthentication getPasswordAuthentication() {
+                        return new PasswordAuthentication(user, pass.toCharArray());
+                    }
+                });
+            }
+        } catch (IllegalArgumentException ignored) {
+            // A malformed proxy env var must not break direct connections.
+        }
+    }
+
+    private static String firstEnv(String... names) {
+        for (String name : names) {
+            String value = System.getenv(name);
+            if (value != null && !value.isEmpty()) {
+                return value;
+            }
+        }
+        return null;
     }
 
     public String chain() {

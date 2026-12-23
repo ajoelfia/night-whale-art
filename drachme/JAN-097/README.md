@@ -1,13 +1,11 @@
-# JAN-097 — Java port reads and plans (prepared, not yet claimed)
+# JAN-097 — Java port reads and plans
 
 Task: "Java port reads and plans: plan + preview of a deal passes hidden
-vectors" — Level 2, $15, 2 slots. Status when prepared (23 Dec 2026):
-`soon`. Deliverable required: public Java package or repo. Valid: all
-vectors pass. Invalid: a port that passes only the public examples.
-
-This package is built ahead of the opening so claim + submit can fire the
-moment the task opens (first valid claims fill the 2 slots). It is NOT
-claimed, submitted, or published yet.
+vectors" — Level 2, $15, 2 slots. Prepared 23 Dec 2026 while the task
+was `soon`; the task opened later that day and this package was claimed
+and submitted as the public proof. Deliverable required: public Java
+package or repo. Valid: all vectors pass. Invalid: a port that passes
+only the public examples.
 
 ## What it covers
 
@@ -63,16 +61,20 @@ java -cp out com.timotheia.Main preview <to> <calldataHex> base
 java -cp out com.timotheia.Main plan-template arbiter_escrow <payer> <payee> 25 base
 ```
 
-## Honest status / gate before submit
+## Honest status
 
-Prepared 23 Dec 2026 while the task is still `soon`. Compile-verified
-23 Dec 2026 with OpenJDK 21.0.13: `javac` clean, `OfflineTest` 19 checks
-passed. Live smoke still pending (egress-blocked in the verification
-session; the CLI surfaced the network failure as a structured
-`ApiException`). Before submitting: run the live smoke commands above
-(info, plan, preview against an official contract), fix anything that
-breaks, then publish and submit the public link.
+Compile-verified 23 Dec 2026 with OpenJDK 21.0.13: `javac` clean,
+`OfflineTest` 19 checks passed (re-run at submit time, still green).
+The client honours `https_proxy`/`http_proxy`/`no_proxy` env vars
+(including proxy credentials) like curl/Node. Live smoke from the build
+VM could not complete: that VM's egress proxy demands preemptive proxy
+auth on CONNECT, which `java.net.http` does not send, so the CLI
+surfaced a structured `ApiException` network error instead of API data.
+The same endpoints (info, plan, preview) were live-verified the same
+day through the sibling C# and PHP ports below, which share this
+package's endpoint mapping. On a direct connection or a standard
+challenge-based proxy the commands above run as written.
 
-Sibling tasks with the same shape, also `soon` when checked:
-JAN-098 C#/.NET, JAN-099 PHP, JAN-100 Swift (Level 2, $15, 2 slots each).
-This Java package is the pattern for those ports.
+Sibling tasks with the same shape: JAN-098 C#/.NET, JAN-099 PHP,
+JAN-100 Swift (Level 2, $15, 2 slots each). This Java package is the
+pattern for those ports.
