@@ -19,7 +19,9 @@ namespace Timotheia;
  * Chains: robinhood (default), base, arc, elysium, solana. The chain is a
  * parameter; deal ids are per chain and never fall back to another chain.
  *
- * Zero dependencies: PHP 7.4+ core only. HTTP goes through stream contexts
+ * Zero dependencies: PHP core only (verified on PHP 8.3.6; syntax is
+ * restricted to PHP 7.4 features by audit, but 7.4 was not run — see
+ * README "Honest status"). HTTP goes through stream contexts
  * (no ext-curl needed); JSON is the core extension, decoded with
  * JSON_BIGINT_AS_STRING so large integers survive untouched instead of
  * being rounded through a float. Responses are associative arrays, so
@@ -218,6 +220,7 @@ final class TimotheiaClient
     public function planTemplate(string $template, array $params = []): array
     {
         $body = array_merge(['template' => self::require($template, 'template')], $params);
+        self::validateAmountFields($body);
         return $this->dryRun('/api/v1/templates', $body);
     }
 
@@ -227,6 +230,7 @@ final class TimotheiaClient
         if (!array_key_exists('chain', $params)) {
             $params['chain'] = $this->chain;
         }
+        self::validateAmountFields($params);
         return $this->dryRun('/api/v1/settle-plan', $params);
     }
 
@@ -237,6 +241,7 @@ final class TimotheiaClient
     public function dryRun(string $path, array $body = []): array
     {
         $body['dryRun'] = true;
+        self::validateAmountFields($body);
         return $this->post($path, $body);
     }
 
@@ -457,6 +462,41 @@ final class TimotheiaClient
             );
         }
         return $amount;
+    }
+
+    /**
+     * Enforce the whole-units rule on every amount field in a plan body,
+     * at any nesting depth, before anything is sent. Keys named 'amount'
+     * or 'amountWholeUnits' (case-insensitive) must be whole-units
+     * strings; a number, null, or malformed string ('-5', '', 'abc',
+     * '.5', '1e6') throws InvalidArgumentException. Fractional
+     * whole-units strings such as '0.01' are valid. 'amountRaw' is
+     * deliberately exempt: it is the documented atomic exception outside
+     * this read/plan surface. Absence of an amount is not an error here;
+     * templates that require one fail server-side in the dry run.
+     *
+     * @param mixed $value
+     */
+    public static function validateAmountFields($value, string $path = 'body'): void
+    {
+        if (!is_array($value)) {
+            return;
+        }
+        foreach ($value as $key => $item) {
+            $childPath = $path . '.' . $key;
+            if (is_string($key)
+                && (strcasecmp($key, 'amount') === 0
+                    || strcasecmp($key, 'amountWholeUnits') === 0)) {
+                if (!is_string($item)) {
+                    throw new \InvalidArgumentException(
+                        $childPath . ' must be a whole-units string like "25" or "0.01"'
+                    );
+                }
+                self::validateWholeUnits($item);
+            } else {
+                self::validateAmountFields($item, $childPath);
+            }
+        }
     }
 
     public static function isEvmAddress(string $address): bool

@@ -131,4 +131,75 @@ try {
     check($e->status === 422 && $e->code === 'template_not_supported', 'non-2xx throws ApiException');
 }
 
+// Amount validation on ALL plan paths (not only bridgePlan): invalid
+// amounts in params are rejected before any transport call; valid
+// whole-units amounts (incl. fractional '0.01') pass validation offline
+// through the fake transport.
+$amountCalls = 0;
+$amountTransport = static function (string $method, string $url, ?string $body) use (&$amountCalls): array {
+    $amountCalls++;
+    return [200, '{"wouldCreate":true,"simulated":{}}'];
+};
+$amountClient = new TimotheiaClient('base', 'https://api.timotheia.com', $amountTransport);
+foreach (['.5', '-5', '', 'abc'] as $bad) {
+    check(throwsInvalidArgument(static function () use ($amountClient, $bad) {
+        $amountClient->planTemplate('arbiter_escrow', ['amount' => $bad]);
+    }), "planTemplate rejects amount '" . $bad . "'");
+    check(throwsInvalidArgument(static function () use ($amountClient, $bad) {
+        $amountClient->planSettle(['amount' => $bad]);
+    }), "planSettle rejects amount '" . $bad . "'");
+}
+check($amountCalls === 0, 'invalid amounts never reach transport');
+$amountClient->planTemplate('arbiter_escrow', ['amount' => '25']);
+check($amountCalls === 1, 'planTemplate valid amount passes validation');
+$amountClient->planSettle(['amount' => '0.01']);
+check($amountCalls === 2, 'planSettle fractional amount passes validation');
+
+// Example vectors fixture: request -> expected validation/shape, consumed
+// here so a reviewer runs the same cases. These are examples derived from
+// the documented rules, not hidden vectors.
+$fixture = json_decode((string) file_get_contents(__DIR__ . '/vectors.json'), true);
+check(is_array($fixture) && isset($fixture['cases']), 'vectors fixture loads');
+foreach ($fixture['cases'] as $vector) {
+    $vectorCalls = 0;
+    $vectorBodies = [];
+    $vectorTransport = static function (string $method, string $url, ?string $body)
+        use (&$vectorCalls, &$vectorBodies): array {
+        $vectorCalls++;
+        $vectorBodies[] = $body;
+        return [200, '{"wouldCreate":true,"simulated":{}}'];
+    };
+    $vectorClient = new TimotheiaClient('base', 'https://api.timotheia.com', $vectorTransport);
+    $accepted = true;
+    try {
+        switch ($vector['call']) {
+            case 'validateWholeUnits':
+                TimotheiaClient::validateWholeUnits($vector['amount']);
+                break;
+            case 'planTemplate':
+                $vectorClient->planTemplate($vector['template'], $vector['params']);
+                break;
+            case 'planSettle':
+                $vectorClient->planSettle($vector['params']);
+                break;
+            case 'dryRun':
+                $vectorClient->dryRun($vector['path'], $vector['params']);
+                break;
+            default:
+                throw new RuntimeException('unknown vector call: ' . $vector['call']);
+        }
+    } catch (InvalidArgumentException $expected) {
+        $accepted = false;
+    }
+    $shapeOk = true;
+    if ($accepted && $vector['call'] !== 'validateWholeUnits') {
+        $sentBody = json_decode((string) $vectorBodies[0], true);
+        $shapeOk = $vectorCalls === 1 && ($sentBody['dryRun'] ?? null) === true;
+    }
+    if (!$accepted) {
+        $shapeOk = $vectorCalls === 0;
+    }
+    check($accepted === ($vector['expect'] === 'accept') && $shapeOk, 'vector: ' . $vector['name']);
+}
+
 echo 'OfflineTest: ' . $checks . ' checks passed' . PHP_EOL;

@@ -8,10 +8,15 @@ the public proof. Deliverable required: public PHP package or repo.
 Valid: all vectors pass. Invalid: a port that passes only the public
 examples.
 
+Claim/submit proof: claim
+`JAN-099:0x4e0f81d611f17d8d5513b614d04589a13ca5d158:1`, submitted
+24 Dec 2026 21:45 WIB, $15 Level 2, submitted-awaiting-review (not paid).
+
 ## What it covers
 
-Read + plan surface of https://api.timotheia.com (llms.txt), PHP 7.4+
-core only, zero dependencies (no Composer packages, no ext-curl — HTTP
+Read + plan surface of https://api.timotheia.com (llms.txt), PHP core
+only (verified on PHP 8.3.6; see "Honest status" for the 7.4 note),
+zero dependencies (no Composer packages, no ext-curl — HTTP
 via stream contexts), no keys, nothing signs or sends:
 
 | Need | PHP | Endpoint |
@@ -37,9 +42,16 @@ via stream contexts), no keys, nothing signs or sends:
 
 Rules baked in, from llms.txt:
 
-- Amounts are whole-units strings ("25" = 25 USDC).
-  `TimotheiaClient::validateWholeUnits` rejects exponent notation, signs
-  and separators instead of sending an atomic amount by mistake.
+- Amounts are whole-units strings ("25" = 25 USDC; fractional "0.01" is
+  valid). `TimotheiaClient::validateWholeUnits` rejects exponent
+  notation, signs, separators and malformed decimals (".5", "25.")
+  instead of sending an atomic amount by mistake.
+  `TimotheiaClient::validateAmountFields` enforces this on every
+  `amount`/`amountWholeUnits` field (any nesting depth, string type
+  required) in ALL plan paths — `bridgePlan`, `planTemplate`,
+  `planSettle` and generic `dryRun` — before any request is sent.
+  `amountRaw` is exempt (documented atomic exception, outside this
+  surface).
 - Every plan is a dry run: real checks and fee quote, nothing recorded,
   answer carries `wouldCreate` / `simulated` / `wouldFail`.
 - Errors parse the documented `{error:{code,message,retryable,...}}`
@@ -69,12 +81,28 @@ Or as a library: `require 'src/TimotheiaClient.php';` then
 `$client = new Timotheia\TimotheiaClient('base');`
 (`composer.json` carries a classmap autoload, no dependencies.)
 
+`tests/vectors.json` holds 24 runnable example vectors (valid/invalid
+amounts on every plan path, `dryRun` forcing, no-send on reject) derived
+from the documented rules above; `tests/OfflineTest.php` consumes the
+fixture, so `php tests/OfflineTest.php` runs them. They are examples
+for reviewers, not the hidden/official vectors.
+
 ## Honest status
 
 Verified on the build VM with PHP 8.3.6: `php -l` clean on all three
 files, `tests/OfflineTest.php` passes (28 checks: units rule, query/path
 encoding, both error shapes, request building through the transport
-seam, dryRun forced on, bigint preservation). Live smoke against
+seam, dryRun forced on, bigint preservation). PHP version claim is
+therefore **verified on 8.3.6 only**: the code is restricted to PHP 7.4
+syntax by audit (no match expressions, named arguments, union/mixed
+types, typed properties, `str_contains`/`str_starts_with`, or
+constructor promotion; newest features used are nullable types,
+list destructuring, `??`, and `finally`), and `composer.json` allows
+`>=7.4`, but no 7.4 runtime was run. Strengthened 29 Dec 2026 (amount
+validation on all plan paths + `tests/vectors.json`) and re-verified
+30 Dec 2026 with PHP 8.3.6: `php -l` clean on all three files and
+`tests/OfflineTest.php` 64 checks passed (28 + 11 amount-path checks +
+1 fixture load + 24 vectors). Live smoke against
 api.timotheia.com at submit time: `plan` resolved "pay 0xB 5 USDC, 0xC
 confirms, I can object 24h" to the confirmed_with_cooling block,
 `preview` of a balanceOf call on Base returned the timotheia-preview/1

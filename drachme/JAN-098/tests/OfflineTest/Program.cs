@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -116,6 +117,37 @@ namespace OfflineTest
                 Check(e.Code == "in_progress", "string error parsed");
             }
 
+            // Amount validation on ALL plan paths (not only BridgePlan):
+            // invalid amounts in params are rejected before any transport
+            // call; valid whole-units amounts (incl. fractional "0.01")
+            // pass validation offline through the fake transport.
+            var amountHandler = new RecordingHandler(
+                "{\"wouldCreate\":true,\"simulated\":{}}", HttpStatusCode.OK);
+            var amountClient = new TimotheiaClient(
+                TimotheiaClient.DefaultBaseUrl, "base", amountHandler);
+            foreach (string bad in new[] { ".5", "-5", "", "abc" })
+            {
+                Check(ThrowsArgument(() => amountClient.PlanTemplateAsync(
+                    "arbiter_escrow",
+                    new Dictionary<string, object?> { ["amount"] = bad })),
+                    "planTemplate rejects amount '" + bad + "'");
+                Check(ThrowsArgument(() => amountClient.PlanSettleAsync(
+                    new Dictionary<string, object?> { ["amount"] = bad })),
+                    "planSettle rejects amount '" + bad + "'");
+            }
+            Check(amountHandler.Calls == 0, "invalid amounts never reach transport");
+            await amountClient.PlanTemplateAsync("arbiter_escrow",
+                new Dictionary<string, object?> { ["amount"] = "25" });
+            Check(amountHandler.Calls == 1, "planTemplate valid amount passes validation");
+            await amountClient.PlanSettleAsync(
+                new Dictionary<string, object?> { ["amount"] = "0.01" });
+            Check(amountHandler.Calls == 2, "planSettle fractional amount passes validation");
+
+            // Example vectors fixture: request -> expected validation/shape,
+            // consumed here so a reviewer runs the same cases. These are
+            // examples derived from the documented rules, not hidden vectors.
+            await RunVectors();
+
             Console.WriteLine("OfflineTest: " + _checks + " checks passed");
             return 0;
         }
@@ -128,6 +160,7 @@ namespace OfflineTest
             internal HttpMethod? LastMethod;
             internal Uri? LastUri;
             internal string? LastBody;
+            internal int Calls;
 
             internal RecordingHandler(string body, HttpStatusCode status)
             {
@@ -138,6 +171,7 @@ namespace OfflineTest
             protected override async Task<HttpResponseMessage> SendAsync(
                 HttpRequestMessage request, CancellationToken cancellationToken)
             {
+                Calls++;
                 LastMethod = request.Method;
                 LastUri = request.RequestUri;
                 LastBody = request.Content == null
@@ -154,6 +188,79 @@ namespace OfflineTest
         {
             _checks++;
             if (!condition) throw new InvalidOperationException("FAILED: " + label);
+        }
+
+        private static string FindVectors()
+        {
+            // Works from the repo root, the test project dir, or bin output.
+            foreach (string start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+            {
+                var dir = new DirectoryInfo(start);
+                while (dir != null)
+                {
+                    string candidate = Path.Combine(dir.FullName, "tests", "vectors.json");
+                    if (File.Exists(candidate)) return candidate;
+                    candidate = Path.Combine(dir.FullName, "vectors.json");
+                    if (File.Exists(candidate) &&
+                        dir.Name == "tests") return candidate;
+                    dir = dir.Parent;
+                }
+            }
+            throw new FileNotFoundException("tests/vectors.json not found from cwd or assembly dir");
+        }
+
+        private static async Task RunVectors()
+        {
+            var fixture = Json.ParseObject(File.ReadAllText(FindVectors()));
+            var cases = (List<object?>)fixture["cases"]!;
+            foreach (object? raw in cases)
+            {
+                var vector = (Dictionary<string, object?>)raw!;
+                string name = (string)vector["name"]!;
+                string call = (string)vector["call"]!;
+                bool expectAccept = "accept".Equals(vector["expect"]);
+                var handler = new RecordingHandler(
+                    "{\"wouldCreate\":true,\"simulated\":{}}", HttpStatusCode.OK);
+                var client = new TimotheiaClient(
+                    TimotheiaClient.DefaultBaseUrl, "base", handler);
+                bool accepted;
+                try
+                {
+                    switch (call)
+                    {
+                        case "ValidateWholeUnits":
+                            TimotheiaClient.ValidateWholeUnits((string?)vector["amount"]);
+                            break;
+                        case "PlanTemplate":
+                            await client.PlanTemplateAsync((string)vector["template"]!,
+                                (Dictionary<string, object?>)vector["params"]!);
+                            break;
+                        case "PlanSettle":
+                            await client.PlanSettleAsync(
+                                (Dictionary<string, object?>)vector["params"]!);
+                            break;
+                        case "DryRun":
+                            await client.DryRunAsync((string)vector["path"]!,
+                                (Dictionary<string, object?>)vector["params"]!);
+                            break;
+                        default:
+                            throw new InvalidOperationException("unknown vector call: " + call);
+                    }
+                    accepted = true;
+                }
+                catch (ArgumentException)
+                {
+                    accepted = false;
+                }
+                bool shapeOk = true;
+                if (accepted && call != "ValidateWholeUnits")
+                {
+                    var sentBody = Json.ParseObject(handler.LastBody!);
+                    shapeOk = handler.Calls == 1 && true.Equals(sentBody["dryRun"]);
+                }
+                if (!accepted) shapeOk = handler.Calls == 0;
+                Check(accepted == expectAccept && shapeOk, "vector: " + name);
+            }
         }
 
         private static bool ThrowsArgument(Action action)

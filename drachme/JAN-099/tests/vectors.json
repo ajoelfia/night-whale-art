@@ -1,0 +1,224 @@
+{
+  "description": "Example validation/shape vectors for the PHP Timotheia read+plan client. Derived from the client's own documented rules (whole-units amount strings, dryRun forced on plan paths); these are runnable examples, NOT hidden/official vectors and not a claim about them.",
+  "howToRun": "php tests/OfflineTest.php  (consumes tests/vectors.json)",
+  "expectSemantics": "accept = validation passes and (for plan calls) the fake offline transport is reached with dryRun:true in the sent body; reject = ArgumentException/InvalidArgumentException before any transport call.",
+  "cases": [
+    {
+      "name": "whole amount accepted",
+      "call": "validateWholeUnits",
+      "expect": "accept",
+      "note": "whole-units string",
+      "amount": "25"
+    },
+    {
+      "name": "fractional whole-units accepted",
+      "call": "validateWholeUnits",
+      "expect": "accept",
+      "note": "0.01 ETH-style fractional whole units is documented valid",
+      "amount": "0.01"
+    },
+    {
+      "name": "malformed decimal leading dot rejected",
+      "call": "validateWholeUnits",
+      "expect": "reject",
+      "note": "decimal string without integer part",
+      "amount": ".5"
+    },
+    {
+      "name": "malformed decimal trailing dot rejected",
+      "call": "validateWholeUnits",
+      "expect": "reject",
+      "note": "decimal string without fraction digits",
+      "amount": "25."
+    },
+    {
+      "name": "negative rejected",
+      "call": "validateWholeUnits",
+      "expect": "reject",
+      "note": "sign not allowed",
+      "amount": "-5"
+    },
+    {
+      "name": "empty rejected",
+      "call": "validateWholeUnits",
+      "expect": "reject",
+      "note": "empty amount",
+      "amount": ""
+    },
+    {
+      "name": "non-numeric rejected",
+      "call": "validateWholeUnits",
+      "expect": "reject",
+      "note": "non-numeric amount",
+      "amount": "abc"
+    },
+    {
+      "name": "exponent rejected",
+      "call": "validateWholeUnits",
+      "expect": "reject",
+      "note": "exponent notation",
+      "amount": "1e6"
+    },
+    {
+      "name": "separator rejected",
+      "call": "validateWholeUnits",
+      "expect": "reject",
+      "note": "thousands separator",
+      "amount": "1,000"
+    },
+    {
+      "name": "planTemplate valid amount accepted, dryRun forced",
+      "call": "planTemplate",
+      "expect": "accept",
+      "note": "caller dryRun false overridden",
+      "template": "arbiter_escrow",
+      "params": {
+        "chain": "base",
+        "amount": "25",
+        "dryRun": false
+      }
+    },
+    {
+      "name": "planTemplate negative amount rejected before send",
+      "call": "planTemplate",
+      "expect": "reject",
+      "note": "no transport call",
+      "template": "arbiter_escrow",
+      "params": {
+        "chain": "base",
+        "amount": "-5"
+      }
+    },
+    {
+      "name": "planTemplate empty amount rejected before send",
+      "call": "planTemplate",
+      "expect": "reject",
+      "note": "no transport call",
+      "template": "arbiter_escrow",
+      "params": {
+        "chain": "base",
+        "amount": ""
+      }
+    },
+    {
+      "name": "planTemplate non-numeric amount rejected before send",
+      "call": "planTemplate",
+      "expect": "reject",
+      "note": "no transport call",
+      "template": "arbiter_escrow",
+      "params": {
+        "chain": "base",
+        "amount": "abc"
+      }
+    },
+    {
+      "name": "planTemplate malformed decimal rejected before send",
+      "call": "planTemplate",
+      "expect": "reject",
+      "note": "no transport call",
+      "template": "arbiter_escrow",
+      "params": {
+        "chain": "base",
+        "amount": ".5"
+      }
+    },
+    {
+      "name": "planTemplate numeric amount rejected before send",
+      "call": "planTemplate",
+      "expect": "reject",
+      "note": "amount must be a string, not a JSON number",
+      "template": "arbiter_escrow",
+      "params": {
+        "chain": "base",
+        "amount": 25
+      }
+    },
+    {
+      "name": "planTemplate without amount accepted locally",
+      "call": "planTemplate",
+      "expect": "accept",
+      "note": "absence is server/dry-run concern, not local validation",
+      "template": "arbiter_escrow",
+      "params": {
+        "chain": "base"
+      }
+    },
+    {
+      "name": "planSettle fractional amount accepted, dryRun forced",
+      "call": "planSettle",
+      "expect": "accept",
+      "note": "chain defaults, dryRun forced",
+      "params": {
+        "amount": "0.01"
+      }
+    },
+    {
+      "name": "planSettle negative amount rejected before send",
+      "call": "planSettle",
+      "expect": "reject",
+      "note": "no transport call",
+      "params": {
+        "amount": "-5"
+      }
+    },
+    {
+      "name": "planSettle empty amount rejected before send",
+      "call": "planSettle",
+      "expect": "reject",
+      "note": "no transport call",
+      "params": {
+        "amount": ""
+      }
+    },
+    {
+      "name": "planSettle non-numeric amount rejected before send",
+      "call": "planSettle",
+      "expect": "reject",
+      "note": "no transport call",
+      "params": {
+        "amount": "abc"
+      }
+    },
+    {
+      "name": "planSettle malformed decimal rejected before send",
+      "call": "planSettle",
+      "expect": "reject",
+      "note": "no transport call",
+      "params": {
+        "amount": "25."
+      }
+    },
+    {
+      "name": "planSettle nested amount rejected before send",
+      "call": "planSettle",
+      "expect": "reject",
+      "note": "nested amount fields validated recursively",
+      "params": {
+        "deal": {
+          "amount": "-1"
+        }
+      }
+    },
+    {
+      "name": "dryRun exponent amount rejected before send",
+      "call": "dryRun",
+      "expect": "reject",
+      "note": "generic plan path also validates",
+      "path": "/api/v1/templates",
+      "params": {
+        "amount": "1e6"
+      }
+    },
+    {
+      "name": "dryRun valid amount accepted, dryRun forced",
+      "call": "dryRun",
+      "expect": "accept",
+      "note": "caller dryRun false overridden",
+      "path": "/api/v1/templates",
+      "params": {
+        "amount": "10",
+        "dryRun": false
+      }
+    }
+  ]
+}

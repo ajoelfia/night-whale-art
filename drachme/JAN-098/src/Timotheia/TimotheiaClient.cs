@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
@@ -33,6 +34,12 @@ namespace Timotheia
     /// instead of being dropped by a rigid model class.
     ///
     /// Every call has an Async form (preferred) and a blocking sync wrapper.
+    /// Sync-over-async warning: the sync wrappers block on
+    /// GetAwaiter().GetResult() and can deadlock in classic UI
+    /// (WinForms/WPF) or legacy ASP.NET contexts with a single-threaded
+    /// SynchronizationContext. Prefer the Async forms there (and in
+    /// ASP.NET Core request handlers); use sync wrappers only in console
+    /// or other context-free code.
     /// </summary>
     public sealed class TimotheiaClient
     {
@@ -189,6 +196,7 @@ namespace Timotheia
             {
                 foreach (var entry in parameters) body[entry.Key] = entry.Value;
             }
+            ValidateAmountFields(body);
             return DryRunAsync("/api/v1/templates", body, ct);
         }
 
@@ -202,6 +210,7 @@ namespace Timotheia
                 foreach (var entry in parameters) body[entry.Key] = entry.Value;
             }
             if (!body.ContainsKey("chain")) body["chain"] = Chain;
+            ValidateAmountFields(body);
             return DryRunAsync("/api/v1/settle-plan", body, ct);
         }
 
@@ -219,6 +228,7 @@ namespace Timotheia
                 foreach (var entry in body) copy[entry.Key] = entry.Value;
             }
             copy["dryRun"] = true;
+            ValidateAmountFields(copy);
             return PostAsync(path, copy, ct);
         }
 
@@ -402,6 +412,55 @@ namespace Timotheia
                     "amount must be a whole-units string like \"25\" or \"0.01\", got: " + amount);
             }
             return amount;
+        }
+
+        /// <summary>
+        /// Enforce the whole-units rule on every amount field in a plan
+        /// body, at any nesting depth, before anything is sent. Keys named
+        /// "amount" or "amountWholeUnits" (case-insensitive) must be
+        /// whole-units strings; a JSON number, null, or malformed string
+        /// ("-5", "", "abc", ".5", "1e6") throws ArgumentException.
+        /// Fractional whole-units strings such as "0.01" are valid.
+        /// "amountRaw" is deliberately exempt: it is the documented atomic
+        /// exception outside this read/plan surface. Absence of an amount
+        /// is not an error here; templates that require one fail server-side
+        /// in the dry run.
+        /// </summary>
+        public static void ValidateAmountFields(object? value) =>
+            ValidateAmountFields(value, "body");
+
+        private static void ValidateAmountFields(object? value, string path)
+        {
+            if (value is IDictionary<string, object?> map)
+            {
+                foreach (var entry in map)
+                {
+                    string childPath = path + "." + entry.Key;
+                    if (string.Equals(entry.Key, "amount", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(entry.Key, "amountWholeUnits", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (entry.Value is not string amount)
+                        {
+                            throw new ArgumentException(
+                                childPath + " must be a whole-units string like \"25\" or \"0.01\"");
+                        }
+                        ValidateWholeUnits(amount);
+                    }
+                    else
+                    {
+                        ValidateAmountFields(entry.Value, childPath);
+                    }
+                }
+            }
+            else if (value is IEnumerable items && value is not string)
+            {
+                int index = 0;
+                foreach (object? item in items)
+                {
+                    ValidateAmountFields(item, path + "[" + index + "]");
+                    index++;
+                }
+            }
         }
 
         public static bool IsEvmAddress(string? address) =>
